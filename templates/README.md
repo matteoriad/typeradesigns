@@ -12,8 +12,29 @@ The studio (`/studio`) does everything else: selecting, dragging, steps, undo, a
    { id: "my-style", load: () => import("./my-style/template.js") },
    ```
 
-It now shows up on the home shelf and opens at `#/t/my-style`.
-The quickest start is to copy `manual-motion/` and change the drawing functions.
+It now shows up on the home shelf, in the studio's style switcher, and opens at `#/t/my-style`.
+The quickest start is to copy one of the existing styles and change the drawing functions.
+
+## What's already here
+
+| Folder | Style | Motion |
+| --- | --- | --- |
+| `ikea-pop/` | Assembly-manual pages, boiling pencil lines, red dashed arrows | snap |
+| `pop-art/` | Flat loud colour, fat outlines, halftone dots, spinning sunburst | bouncy |
+| `minimal/` | Solid silhouettes, one accent, hairline arrows, step counter | smooth |
+| `riso/` | Two-ink risograph zine, misregistration, grainy ink | snap, 8 fps |
+
+## Shared pieces (`_shared/`)
+
+- `parts.js`: the parts library every style can offer (bean with 5 faces, hands with 5 gestures, thumbs up,
+  basics, kitchen, furniture), plus `shapesFor` / `boundsFor` / `part()` helpers.
+- `sketch.js`: geometry and drawing helpers (`tracePath` builds a shape's path, wobbled or clean,
+  so each style can ink it its own way; `localOffset` for shadows and misregistration).
+- `text.js`: measuring and laying out multi-line text.
+- `bean-starters.js`: bean scenes that work in any style (they leave fonts and colours unset).
+
+Because documents only reference parts by name, a piece made in one style opens in any other.
+That's what the studio's style switcher does.
 
 ## The contract
 
@@ -24,7 +45,8 @@ export default {
   blurb: "One sentence about the look.",
   kinds: ["animation", "poster"],  // chips on the shelf
 
-  defaults: { fps: 12, arrowGrow: 3, ... },   // starting values for doc.settings
+  defaults: { fps: 12, motion: "snap", tween: 4, arrowGrow: 3, ... },   // starting values for doc.settings
+  // motion: "snap" | "smooth" | "bouncy"; tween: glide length in frames (the studio shows both for every style)
   settings: [                                 // builds the "Page" panel
     { key: "paper", label: "Paper", type: "color" },
     { key: "wobble", label: "Wobble", type: "range", min: 0, max: 40, step: 1, unit: "px" },
@@ -39,6 +61,9 @@ export default {
     caption: { name: "Caption", group: "Page bits", props: { lines: 6 }, draw(ctx, obj, boil, look) {}, bounds(obj) {} },
   },
   starters: [ /* documents, see "Documents" below; the first one is the default */ ],
+  palette: (doc) => [{ id: "ink", label: "Ink", color: "#111" }, ...],  // colour swatches in the inspector
+  shapeColors: true,               // offer the palette for parts too (not just text and arrows)
+  customColor: true,               // allow a free colour picker next to the palette
   fonts: ["Shantell Sans", ...],   // offered for text objects (load them in index.html)
 
   variantsOf(obj) {},              // list of looks for an object (drives the "Look" dropdown)
@@ -50,7 +75,7 @@ export default {
 
   // drawing, called in this order every frame
   drawBackground(ctx, W, H, doc, boil) {},         // canvas pixels
-  drawPage(ctx, doc, boil, pageHeight) {},         // page units
+  drawPage(ctx, doc, boil, pageHeight, { step, steps, frame }) {},  // page units
   drawObject(ctx, obj, state, boil, doc) {},       // already moved/rotated/scaled to the object
   drawArrow(ctx, obj, state, boil, doc, progress) {}, // page units; state has x,y,x2,y2
   drawOverlay(ctx, W, H, doc, boil) {},            // canvas pixels (grain, vignette…)

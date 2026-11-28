@@ -24,6 +24,8 @@ Then open the printed address. Any static host works for deploying (GitHub Pages
 - **Play**: the animation cuts from step to step. Nothing slides; that's the look.
 - **Right panel**: edit whatever is selected, or the page itself when nothing is.
   *Same in every step* copies the current pose of an object into all steps.
+- **Motion** (page panel): *Snap* cuts between poses, *Smooth* glides, *Bouncy* overshoots and settles.
+- **Style switcher** (top bar): open the same piece in another style.
 - One step is a poster, two or more is an animation.
 - Work autosaves in the browser. Undo/redo with ⌘/Ctrl Z, ⌘/Ctrl ⇧ Z.
 
@@ -35,7 +37,11 @@ styles/brand.css      the brand: colour, type and component tokens (provisional,
 styles/studio.css     layout for the home shelf and the studio
 studio/               the editor every template shares (routing, canvas, timeline, export)
 templates/            one folder per style, plus index.js to register them
-  manual-motion/      "Instruction Manual": boiling lines, snapping parts, red dashed arrows
+  _shared/            parts library (the bean & friends), drawing + text helpers, bean starters
+  ikea-pop/           assembly-manual pages: boiling lines, snapping parts, red dashed arrows
+  pop-art/            flat loud colour, fat outlines, halftone dots, bouncy motion
+  minimal/            solid silhouettes, one accent, hairline arrows, smooth motion
+  riso/               two-ink risograph zine: overprint, misregistration, grainy ink
 ```
 
 Adding a new style is a new folder in `templates/`. See [templates/README.md](templates/README.md).

@@ -1,9 +1,10 @@
-// The parts library for the Instruction Manual template.
-// Each asset has one or more variants; a variant is a list of shapes drawn around (0,0).
+// The shared parts library: the bean, hands, basics, kitchen and furniture.
+// Every style can offer these; each style decides how to ink them.
+// Each part has one or more variants (looks); a variant is a list of shapes drawn around (0,0).
 // Shapes: blob (smooth closed pts), poly (sharp pts, closed?), line, rrect, ellipse, dot.
 // Add "fill:false" to a shape to keep it see-through.
 
-import { drawShapes, rnd, shapesBounds } from "./engine.js";
+import { shapesBounds } from "./sketch.js";
 
 // move/scale a shape (used to build hands etc. from one drawing)
 function tf(s, k, dx = 0, dy = 0) {
@@ -53,41 +54,9 @@ const thumbsUp = [
   { type: "line", pts: [[-34, -16], [-14, -14]] },
 ];
 
-// ---------- page bits with custom drawing ----------
-const caption = {
-  name: "Caption block", group: "Page bits",
-  props: { lines: 6, heading: "8.4" },
-  draw(ctx, obj, b, look) {
-    const lines = obj.lines ?? 6;
-    ctx.fillStyle = look.ink;
-    ctx.font = "bold 15px 'Space Mono', ui-monospace, monospace";
-    ctx.fillText(obj.heading ?? "", 0, 0);
-    ctx.globalAlpha = .72;
-    for (let i = 0; i < lines; i++) {
-      const len = (i === lines - 1 ? .45 : .8 + rnd(i, 31, 7) * .2) * 200;
-      let x = 0;
-      while (x < len) { const w = 10 + rnd(i, Math.round(x), 97) * 30; ctx.fillRect(x, 16 + i * 15, Math.min(w, len - x), 5); x += w + 6; }
-    }
-    ctx.globalAlpha = 1;
-  },
-  bounds: obj => ({ x: -4, y: -16, w: 208, h: 36 + (obj.lines ?? 6) * 15 }),
-};
-const leader = {
-  name: "Pointer label", group: "Page bits",
-  props: { label: "12" },
-  draw(ctx, obj, b, look) {
-    const j = k => (rnd(b, 911, k) - .5) * look.wob * .5;
-    ctx.strokeStyle = look.ink; ctx.lineWidth = 2; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(0, j(1)); ctx.lineTo(130, j(2)); ctx.stroke();
-    ctx.fillStyle = look.ink; ctx.font = "16px 'Space Mono', ui-monospace, monospace";
-    ctx.fillText(obj.label ?? "", 140, 5);
-  },
-  bounds: () => ({ x: -6, y: -14, w: 190, h: 28 }),
-};
-
 const V = (shapes) => [{ name: "Default", shapes }];
 
-export const ASSETS = {
+export const PARTS = {
   bean: { name: "Bean", group: "Characters", variants: Object.entries(faces).map(([n, f]) => ({ name: n, shapes: [beanBody, ...f] })) },
   thumbs: { name: "Thumbs up", group: "Hands", variants: V(thumbsUp) },
   hand: { name: "Hand", group: "Hands", variants: handVariants },
@@ -112,24 +81,22 @@ export const ASSETS = {
   cup: { name: "Cup", group: "Kitchen", variants: V([{ type: "blob", fill: false, pts: [[48, -20], [80, -15], [78, 20], [44, 25]] }, { type: "poly", closed: true, pts: [[-55, -45], [55, -45], [42, 45], [-42, 45]] }, { type: "ellipse", cx: 0, cy: -45, rx: 55, ry: 10 }]) },
   stoolSeat: { name: "Stool seat", group: "Furniture", variants: V([{ type: "ellipse", cx: 0, cy: 12, rx: 150, ry: 42 }, { type: "ellipse", cx: 0, cy: 0, rx: 150, ry: 42 }, { type: "ellipse", cx: 0, cy: 0, rx: 14, ry: 5, fill: false }]) },
   stoolLeg: { name: "Stool leg", group: "Furniture", variants: V([{ type: "rrect", x: -11, y: -115, w: 22, h: 230, r: 10 }]) },
-
-  caption, leader,
 };
 
-export const assetVariants = (asset) => asset.variants || [{ name: "Default", shapes: [] }];
+// make a part from shapes (handy for style-specific extras)
+export const part = (name, group, shapes) => ({ name, group, variants: [{ name: "Default", shapes }] });
+export { T as transformShapes };
 
-export function drawAsset(ctx, obj, v, b, seed, look) {
-  const a = ASSETS[obj.asset];
-  if (!a) return;
-  if (a.draw) return a.draw(ctx, obj, b, look);
-  const vs = assetVariants(a), shapes = vs[Math.min(v || 0, vs.length - 1)].shapes;
-  drawShapes(ctx, shapes, b, seed, look, obj.fill === false);
+// the shapes an object draws with, from the library or from inline variants
+export function shapesFor(obj, v, assets) {
+  const vs = obj.asset ? assets[obj.asset]?.variants : obj.variants;
+  if (!vs || !vs.length) return null;
+  return vs[Math.max(0, Math.min(v || 0, vs.length - 1))].shapes;
 }
 
-export function assetBounds(obj, v) {
-  const a = ASSETS[obj.asset];
-  if (!a) return { x: -40, y: -40, w: 80, h: 80 };
-  if (a.bounds) return a.bounds(obj);
-  const vs = assetVariants(a);
-  return shapesBounds(vs[Math.min(v || 0, vs.length - 1)].shapes);
+export function boundsFor(obj, v, assets) {
+  const a = obj.asset && assets[obj.asset];
+  if (a?.bounds) return a.bounds(obj);
+  const shapes = shapesFor(obj, v, assets);
+  return shapes ? shapesBounds(shapes) : { x: -40, y: -40, w: 80, h: 80 };
 }

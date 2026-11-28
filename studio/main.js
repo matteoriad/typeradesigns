@@ -37,7 +37,8 @@ async function route() {
     document.title = `${T.name} · typera`;
     document.body.classList.add("in-studio");
     const starter = parts[2] === "new" ? parts[3] : null;
-    teardown = mountEditor(app, T, { starter });
+    const all = (await Promise.all(TEMPLATES.map(t => loadTemplate(t.id)))).filter(Boolean);
+    teardown = mountEditor(app, T, { starter, templates: all.map(t => ({ id: t.id, name: t.name })) });
     if (starter) history.replaceState(null, "", `#/t/${T.id}`);
     return;
   }

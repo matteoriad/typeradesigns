@@ -12,7 +12,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode etc. */ } },
 };
 
-export function mountEditor(root, T, { starter } = {}) {
+export function mountEditor(root, T, { starter, templates = [] } = {}) {
   const KEY = `typera:${T.id}:doc`;
   const fromStarter = (id) => normalize(T.starters.find(s => s.id === id) || T.starters[0], T);
   let doc = null;
@@ -28,7 +28,10 @@ export function mountEditor(root, T, { starter } = {}) {
   <div class="studio">
     <header class="bar">
       <a class="logo logo--small" href="#/" title="Back to all templates">${window.TYPERA_LOGO}<span>typera</span></a>
-      <span class="bar-crumb">${esc(T.name)}</span>
+      <label class="bar-style" title="Switch style. Same piece, new look.">
+        <span class="sr">Style</span>
+        <select data-style>${(templates.length ? templates : [T]).map(t => `<option value="${esc(t.id)}" ${t.id === T.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
+      </label>
       <input class="field bar-name" data-k="d.name" aria-label="Name of this piece" />
       <div class="bar-actions">
         <button class="btn" data-act="new">New</button>
@@ -426,12 +429,14 @@ export function mountEditor(root, T, { starter } = {}) {
     `<label class="lbl">${label}<select data-k="${k}">${opts.map(([val, txt]) => `<option value="${esc(val)}" ${String(val) === String(v) ? "selected" : ""}>${esc(txt)}</option>`).join("")}</select></label>`;
   const tog = (k, label, v) => `<label class="switch">${label}<input type="checkbox" data-k="${k}" ${v ? "checked" : ""}></label>`;
   const txt = (k, label, v, hint = "") => `<label class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}<input type="text" data-k="${k}" value="${esc(v)}"></label>`;
-  const colorPick = (k, v) => {
-    const mode = v === "ink" || !v ? "ink" : v === "accent" ? "accent" : "custom";
+  const colorPick = (k, v, withAuto) => {
+    const pal = T.palette ? T.palette(doc) : [];
+    const known = pal.some(c => c.id === v);
+    const custom = v && !known && /^#/.test(v);
     return `<div class="lbl">Colour<div class="swatches">
-      <button class="sw ${mode === "ink" ? "is-on" : ""}" data-color="${k}:ink" style="--c:${esc(doc.settings.ink)}">Ink</button>
-      <button class="sw ${mode === "accent" ? "is-on" : ""}" data-color="${k}:accent" style="--c:${esc(doc.settings.accent)}">Accent</button>
-      <label class="sw sw--pick ${mode === "custom" ? "is-on" : ""}">Own<input type="color" data-k="${k}" value="${mode === "custom" ? esc(v) : "#2f45ff"}"></label>
+      ${withAuto ? `<button class="sw sw--auto ${!v ? "is-on" : ""}" data-color="${k}:auto" title="Let the style pick">Auto</button>` : ""}
+      ${pal.map(c => `<button class="sw ${v === c.id ? "is-on" : ""}" data-color="${k}:${esc(c.id)}" style="--c:${esc(c.color)}" title="${esc(c.label)}">${esc(c.label)}</button>`).join("")}
+      ${T.customColor !== false ? `<label class="sw sw--pick ${custom ? "is-on" : ""}">Own<input type="color" data-k="${k}" value="${custom ? esc(v) : "#2f45ff"}"></label>` : ""}
     </div></div>`;
   };
 
@@ -462,7 +467,10 @@ export function mountEditor(root, T, { starter } = {}) {
       if (variants.length > 1) h += sel("s.v", "Look", s.v || 0, variants.map((v, i) => [i, v.name]));
       if (o.asset === "caption") h += num("o.lines", "Lines of text", o.lines ?? 6, 1, 14) + txt("o.heading", "Heading", o.heading ?? "");
       else if (o.asset === "leader") h += txt("o.label", "Label", o.label ?? "");
-      else h += tog("o.fillOn", "Filled with paper", o.fill !== false);
+      else {
+        if (T.shapeColors) h += colorPick("o.color", o.color, true);
+        h += tog("o.fillOn", "Filled", o.fill !== false);
+      }
     }
 
     if (o.type !== "arrow") {
@@ -487,7 +495,10 @@ export function mountEditor(root, T, { starter } = {}) {
     let h = `<div class="insp-head"><h3>The page</h3><span class="chip">${doc.steps.length > 1 ? "Animation" : "Poster"}</span></div>
       <p class="hint">Nothing selected. Click something on the page to edit it.</p>
       ${sel("d.format", "Size", doc.format, Object.entries(FORMATS).map(([k, f]) => [k, `${f.label} · ${f.w}×${f.h}`]))}
-      ${num("set.fps", "Speed", st.fps, 4, 30, 1, "frames/s")}`;
+      ${num("set.fps", "Speed", st.fps, 4, 30, 1, "frames/s")}
+      <div class="lbl">Motion between steps<div class="seg">${[["snap", "Snap"], ["smooth", "Smooth"], ["bouncy", "Bouncy"]].map(([m, l]) => `<button class="${(st.motion || "snap") === m ? "is-on" : ""}" data-motion="${m}">${l}</button>`).join("")}</div>
+        <small>${(st.motion || "snap") === "snap" ? "Cuts straight to each pose, like stop-motion." : "Glides between poses; things fade in and out."}</small></div>
+      ${(st.motion || "snap") !== "snap" ? num("set.tween", "Glide length", st.tween || 6, 1, 24, 1, "frames") : ""}`;
     for (const f of T.settings) {
       if (f.when && !f.when(st)) continue;
       const k = "set." + f.key;
@@ -510,6 +521,8 @@ export function mountEditor(root, T, { starter } = {}) {
     const [scope, key] = k.split(".");
     if (scope === "o" && o) {
       if (key === "fillOn") o.fill = el.checked ? undefined : false;
+      else if (key === "color" && raw === "auto") delete o.color;
+      else if (el.type === "checkbox") o[key] = el.checked;
       else if (["size", "spacing", "lines", "weight"].includes(key)) { if (!isNaN(n)) o[key] = n; }
       else o[key] = raw;
       if (key === "name") renderLayers();
@@ -519,7 +532,7 @@ export function mountEditor(root, T, { starter } = {}) {
       else if (!isNaN(n)) s[key] = n;
     } else if (scope === "set") {
       const f = T.settings.find(x => x.key === key);
-      doc.settings[key] = el.type === "checkbox" ? el.checked : (f?.type === "range" || key === "fps") ? n : raw;
+      doc.settings[key] = el.type === "checkbox" ? el.checked : (f?.type === "range" || key === "fps" || key === "tween") ? n : raw;
     } else if (scope === "d") {
       if (key === "format") { changeFormat(doc, raw); fitCanvas(); renderTimeline(); }
       else if (key === "name") doc.name = raw;
@@ -550,6 +563,7 @@ export function mountEditor(root, T, { starter } = {}) {
       const [k, v] = b.dataset.color.split(":"); snapshot(); applyField(k, v, b); return changed();
     }
     if (b.dataset.align && o) { snapshot(); o.align = b.dataset.align; return changed(); }
+    if (b.dataset.motion) { snapshot(); doc.settings.motion = b.dataset.motion; return changed(); }
     const act = b.dataset.act; if (!act) return;
     if (act === "deselect") { S.sel = null; return changed(); }
     if (!o) return;
@@ -635,6 +649,14 @@ export function mountEditor(root, T, { starter } = {}) {
     else if (a === "export") openExport();
     else if (a === "new") openNew();
     else if (a === "coach-ok") { $(".coach").hidden = true; store.set("typera:coached", "1"); }
+  });
+  root.querySelector("[data-style]").addEventListener("change", (e) => {
+    const id = e.target.value; if (id === T.id) return;
+    // same objects and steps; the new style brings its own look and motion
+    const keep = { name: doc.name, kind: doc.kind, format: doc.format, objects: doc.objects, steps: doc.steps, settings: {} };
+    store.set(`typera:${id}:doc`, JSON.stringify(keep));
+    store.set("typera:switched", "1");
+    location.hash = `#/t/${id}`;
   });
   root.querySelector('[data-act="onion"]').addEventListener("change", (e) => { S.onion = e.target.checked; draw(); });
 
@@ -751,6 +773,7 @@ export function mountEditor(root, T, { starter } = {}) {
   // ---------- go ----------
   renderLibrary(); changed({ all: true });
   if (!store.get("typera:coached")) $(".coach").hidden = false;
+  if (store.get("typera:switched")) { store.set("typera:switched", ""); setTimeout(() => toast(`Same piece, now in ${T.name}.`), 300); }
   requestAnimationFrame(loop);
   document.fonts?.ready.then(() => Promise.all((T.fonts || []).map(f => document.fonts.load(`40px "${f}"`).catch(() => {}))))
     .then(() => { if (alive) { drawLibraryPreviews(); renderThumbs(); draw(); } });

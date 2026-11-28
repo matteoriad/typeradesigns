@@ -44,6 +44,8 @@ body.in-studio { overflow: hidden; }
 .bar { grid-area: bar; display: flex; align-items: center; gap: 12px; }
 .logo--small { font-size: 21px; }
 .logo--small svg { width: 26px; height: 30px; }
+.bar-style select { font: 700 14px var(--f-display); padding: 6px 30px 6px 12px; min-height: 36px; background: var(--marigold); border-radius: 20px; transform: rotate(-1.5deg); cursor: pointer; width: auto; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .bar-crumb { font: 700 14px var(--f-display); padding: 5px 10px; background: var(--marigold); border: var(--line); border-radius: 20px; transform: rotate(-1.5deg); white-space: nowrap; }
 .bar-name { max-width: 260px; font-family: var(--f-display); font-weight: 700; background: transparent; border-style: dashed; }
 .bar-name:hover, .bar-name:focus { background: var(--card); border-style: solid; }
@@ -101,7 +103,10 @@ body.in-studio { overflow: hidden; }
 .seg button { flex: 1; border: 0; border-right: 2px solid var(--ink); background: var(--card); font: 600 13px var(--f-display); padding: 8px 4px; min-height: 36px; cursor: pointer; color: var(--ink); }
 .seg button:last-child { border-right: 0; }
 .seg button.is-on { background: var(--ink); color: var(--paper); }
-.swatches { display: flex; gap: 6px; }
+.lbl > small { margin-top: 2px; }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatches .sw { flex: 1 0 auto; }
+.sw--auto::before { background: conic-gradient(#ff5fa2, #ffe14d, #2ec4f1, #ff5fa2); }
 .sw { flex: 1; display: flex; align-items: center; gap: 6px; justify-content: center; font: 600 13px var(--f-display); padding: 6px; min-height: 36px; border: var(--line); border-radius: var(--r-small); background: var(--card); cursor: pointer; color: var(--ink); }
 .sw::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--c, conic-gradient(red, yellow, lime, cyan, blue, magenta, red)); border: 1.5px solid var(--ink); flex: none; }
 .sw.is-on { background: var(--marigold); }

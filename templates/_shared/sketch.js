@@ -1,6 +1,6 @@
-// Drawing engine for the Instruction Manual template.
-// Everything here draws in "page units": the page is 1000 wide, its height follows the format.
-// The hand-made feel comes from "boil": every boil frame re-rolls a gentle wobble on every line.
+// Shared drawing helpers for all templates.
+// Everything draws in "page units": the page is 1000 wide, its height follows the format.
+// "boil" is a frame counter; styles that want a hand-made shimmer re-roll a wobble from it.
 
 export function hash(n) {
   n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4);
@@ -59,7 +59,8 @@ export function samplePoints(s) {
   return { pts: [], closed: false };
 }
 
-function wobble(pts, b, sid, A) {
+export function wobble(pts, b, sid, A) {
+  if (!A) return pts;
   const N = pts.length;
   const ph = [rnd(b, sid, 1) * 6.283, rnd(b, sid, 2) * 6.283, rnd(b, sid, 3) * 6.283];
   const ox = (rnd(b, sid, 4) - .5) * A * .8, oy = (rnd(b, sid, 5) - .5) * A * .8;
@@ -71,7 +72,7 @@ function wobble(pts, b, sid, A) {
   });
 }
 
-function smoothPath(ctx, pts, closed) {
+export function smoothPath(ctx, pts, closed) {
   ctx.beginPath();
   if (pts.length < 2) return;
   if (closed) {
@@ -143,3 +144,28 @@ export function mix(hexA, hexB, t) {
   const a = p(hexA), c = p(hexB);
   return "#" + a.map((v, i) => Math.round(v + (c[i] - v) * t).toString(16).padStart(2, "0")).join("");
 }
+
+// Build the path for one shape (wobbled when wob > 0) without painting it.
+// Returns "closed", "open" or "dot" so a style can decide how to ink it.
+export function tracePath(ctx, s, b, sid, wob) {
+  if (s.type === "dot") {
+    const A = wob * .7;
+    ctx.beginPath();
+    ctx.ellipse(s.x + (rnd(b, sid, 1) - .5) * A, s.y + (rnd(b, sid, 2) - .5) * A, s.r, s.r * 1.15, 0, 0, 7);
+    return "dot";
+  }
+  const { pts, closed } = samplePoints(s);
+  smoothPath(ctx, wobble(pts, b, sid, wob), closed);
+  return closed ? "closed" : "open";
+}
+
+// counter-rotate a page-space offset into an object's local space (for drop shadows / misregistration)
+export function localOffset(dx, dy, st) {
+  const a = -(st.r || 0) * Math.PI / 180, k = st.s || 1;
+  return [(dx * Math.cos(a) - dy * Math.sin(a)) / k, (dx * Math.sin(a) + dy * Math.cos(a)) / k];
+}
+
+export const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return .2126 * r + .7152 * g + .0722 * b;
+};

@@ -1,5 +1,7 @@
-// Starting points for the Instruction Manual template.
-// The first four are the scenes from the original prototype, converted into editable documents.
+// Starting points for IKEA Pop.
+// Bean scenes come from the shared set; the rest are this style's own (some converted from the first prototype).
+
+import { BEAN_STARTERS } from "../_shared/bean-starters.js";
 
 const LEGACY = {
 "Thumbs up (as in video)": (()=>{
@@ -260,11 +262,28 @@ const jumpy = {
   ],
 };
 
+// the shared bean scenes, with manual-page extras on the thumbs-up one
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const bean = BEAN_STARTERS.map(clone);
+const thumbs = bean.find(b => b.id === "bean-thumbs");
+thumbs.objects.push(
+  { id: "label", type: "shape", asset: "leader", name: "Pointer label", label: "12" },
+  { id: "caption", type: "shape", asset: "caption", name: "Caption block", heading: "8.4", lines: 7 },
+  { id: "tag", type: "text", name: "Number", text: "18", font: "Space Mono", size: 16, weight: 400, color: "ink", align: "left" },
+);
+for (const st of thumbs.steps) Object.assign(st.states, {
+  label: { x: 570, y: 207, r: 0, s: 1, on: true },
+  caption: { x: 640, y: 470, r: 0, s: 1, on: true },
+  tag: { x: 350, y: 300, r: 0, s: 1, on: true },
+});
+Object.assign(thumbs.settings, { section: "3.3", pageNo: "6" });
+
 export const STARTERS = [
-  { id: "thumbs", ...convertLegacy(LEGACY["Thumbs up (as in video)"], "Thumbs up shuffle") },
+  thumbs,
+  ...bean.filter(b => b !== thumbs),
   { id: "jumpy", ...jumpy },
   { id: "poster", ...poster },
-  { id: "dance", ...convertLegacy(LEGACY["Dancing bean"], "Dancing bean") },
+  { id: "dance", ...convertLegacy(LEGACY["Dancing bean"], "Dancing bean (jointed)") },
   { id: "moka", ...convertLegacy(LEGACY["Moka pot"], "Moka pot") },
   { id: "stool", ...convertLegacy(LEGACY["Three-leg stool"], "Three-leg stool") },
   { id: "blank", name: "Blank page", kind: "animation", format: "4:5", settings: {}, objects: [], steps: [{ hold: 6, states: {} }] },
