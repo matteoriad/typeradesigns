@@ -15,6 +15,20 @@ npx serve .          # or: python3 -m http.server 8000
 
 Then open the printed address. Any static host works for deploying (GitHub Pages, Hostinger, Netlify…).
 
+## Quick makers (the fast path)
+
+Three jobs people need done today, each a form with a live preview (`#/make/<id>`):
+
+| Maker | You type | You get |
+| --- | --- | --- |
+| **Announce it** | label, headline, details, call to action | animated post in Feed 4:5, Story 9:16 and Square, plus a poster PNG |
+| **Explain it in steps** | a title and one step per line | carousel slides (.zip of PNGs) and a matching reel |
+| **Say it big** | a quote or hook | kinetic type where words pop in one by one |
+
+Every maker works in every style, can bundle all three sizes into one .zip, and opens in the studio for fine-tuning.
+Exports carry a small "made with typera" tag by default (a growth loop; it can be switched off).
+The makers live in `studio/recipes.js`: each recipe is a list of fields plus a `build(fields, style, format)` that returns an ordinary document.
+
 ## How the studio works
 
 - **Add stuff**: click a part to drop it on the page, or drag it where you want it. Text and Arrow are at the top.
@@ -36,6 +50,9 @@ index.html            app shell
 styles/brand.css      the brand: colour, type and component tokens (provisional, swap freely)
 styles/studio.css     layout for the home shelf and the studio
 studio/               the editor every template shares (routing, canvas, timeline, export)
+  recipes.js          the quick makers: fields in, document out
+  make.js             the quick-maker page
+  zip.js              tiny zip writer for carousel slides and multi-size bundles
 templates/            one folder per style, plus index.js to register them
   _shared/            parts library (the bean & friends), drawing + text helpers, bean starters
   ikea-pop/           assembly-manual pages: boiling lines, snapping parts, red dashed arrows

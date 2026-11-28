@@ -6,6 +6,8 @@ import { mountEditor } from "./editor.js";
 import { normalize } from "./doc.js";
 import { renderFrame, sizeOf } from "./render.js";
 import { locate } from "./doc.js";
+import { mountMake } from "./make.js";
+import { RECIPES, recipeById } from "./recipes.js";
 
 // the bean mascot, used as the logo. It boils (see startLogoBoil).
 window.TYPERA_LOGO = `<svg viewBox="0 0 60 68" aria-hidden="true"><defs><filter id="boil"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter></defs>
@@ -31,6 +33,14 @@ async function loadTemplate(id) {
 async function route() {
   teardown?.(); teardown = null;
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (parts[0] === "make" && recipeById(parts[1])) {
+    const recipe = recipeById(parts[1]);
+    const all = (await Promise.all(TEMPLATES.map(t => loadTemplate(t.id)))).filter(Boolean);
+    document.title = `${recipe.title} · typera`;
+    document.body.classList.remove("in-studio");
+    teardown = mountMake(app, recipe, all);
+    return;
+  }
   if (parts[0] === "t" && parts[1]) {
     const T = await loadTemplate(parts[1]);
     if (!T) { location.hash = "#/"; return; }
@@ -57,10 +67,28 @@ async function mountHome() {
     </header>
 
     <section class="hero">
-      <h1>Wobbly posters<br>&amp; little <span class="scribble">loops</span>, made by hand.<br><small>(Well, almost.)</small></h1>
-      <p>Pick a style, drop things on a page, nudge them into poses, press play. Every template is its own little machine with its own look.</p>
+      <h1>Animated posts, carousels<br>&amp; quotes that look <span class="scribble">hand-made</span>.<br><small>In about a minute.</small></h1>
+      <p>Type a few words, pick a style, download a Reel, a Story or a stack of carousel slides. Want to fiddle? Every piece opens in a full studio.</p>
     </section>
 
+    <section class="jobs" aria-label="What do you need today?">
+      <h2 class="jobs-title">What do you need today?</h2>
+      <div class="jobs-grid">
+        ${RECIPES.map((r, i) => `
+          <a class="job panel" href="#/make/${r.id}" style="--tilt:${[-1.2, .8, -.6][i]}deg">
+            <div class="job-preview"><canvas data-job="${r.id}"></canvas></div>
+            <div class="job-body">
+              <h3>${r.title}</h3>
+              <p>${r.pitch}</p>
+              <p class="job-for">For: ${r.for}</p>
+              <div class="job-out">${r.outputs.map(o => `<span class="chip">${o}</span>`).join("")}</div>
+              <span class="btn btn--hot job-cta">Make one →</span>
+            </div>
+          </a>`).join("")}
+      </div>
+    </section>
+
+    <h2 class="jobs-title">Or start from a style</h2>
     <section class="shelf" aria-label="Templates">
       ${templates.map((T, i) => `
         <article class="tcard panel" style="--tilt:${i % 2 ? 1.2 : -1}deg">
@@ -95,6 +123,15 @@ async function mountHome() {
     const k = 560 / W; c.width = Math.round(W * k); c.height = Math.round(H * k);
     return { c, ctx: c.getContext("2d"), T, doc };
   });
+  // job cards preview each recipe's sample in its suggested style
+  for (const c of app.querySelectorAll("canvas[data-job]")) {
+    const r = recipeById(c.dataset.job), T = templates.find(t => t.id === r.style) || templates[0];
+    const fields = Object.fromEntries(r.fields.map(f => [f.key, f.value]));
+    await document.fonts?.load(`80px "${T.newText().font}"`).catch(() => {});
+    const doc = normalize(r.build(fields, T, "4:5"), T), { W, H } = sizeOf(doc);
+    const k = 420 / W; c.width = Math.round(W * k); c.height = Math.round(H * k);
+    previews.push({ c, ctx: c.getContext("2d"), T, doc });
+  }
   let alive = true, n = 0, last = 0;
   const tick = (t) => {
     if (!alive) return;

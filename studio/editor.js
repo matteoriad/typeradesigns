@@ -3,7 +3,7 @@
 
 import { FORMATS, changeFormat, clone, locate, normalize, pageHeight, totalFrames, uid } from "./doc.js";
 import { renderFrame, sizeOf } from "./render.js";
-import { canRecord, exportPNG, exportProject, exportVideo, readProject } from "./export.js";
+import { canRecord, exportCarousel, exportPNG, exportProject, exportVideo, readProject } from "./export.js";
 import { icon } from "./icons.js";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -87,6 +87,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
   <dialog class="dlg-export"></dialog>`;
 
   const $ = (s) => root.querySelector(s);
+  const studioEl = $(".studio"); // listen on our own element so nothing outlives this editor
   const cv = $(".cv"), ctx = cv.getContext("2d");
   const lib = $(".lib"), insp = $(".insp"), layers = $(".layers"), steps = $(".tl-steps");
 
@@ -640,7 +641,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     root.querySelector('[data-act="redo"]').disabled = !redoStack.length;
   }
   $(".bar-name").addEventListener("input", (e) => { snapshot("name"); doc.name = e.target.value; store.set(KEY, JSON.stringify(doc)); });
-  root.addEventListener("click", (e) => {
+  studioEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]"); if (!b || insp.contains(b) || steps.contains(b)) return;
     const a = b.dataset.act;
     if (a === "undo") undo();
@@ -691,28 +692,35 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
   function openExport() {
     setPlaying(false);
     const d = $(".dlg-export"), f = totalFrames(doc), fps = doc.settings.fps || 12, rec = canRecord();
+    const wm = store.get("typera:watermark") !== "0", n = doc.steps.length;
     d.innerHTML = `<div class="dlg-head"><h2>Take it with you</h2><button class="btn btn--icon btn--ghost" data-close>${icon("x")}</button></div>
       <div class="dlg-body">
+        <label class="switch ex-wm">Add a small “made with typera” tag<small>It helps other people find the tool. Thank you!</small><input type="checkbox" data-wm ${wm ? "checked" : ""}></label>
         <section class="ex"><div><h3>Picture</h3><p class="hint">Step ${S.cur + 1} as a PNG, ${FORMATS[doc.format].w}×${FORMATS[doc.format].h}.</p></div>
           <button class="btn" data-ex="png">${icon("download")}Save PNG</button></section>
+        ${n > 1 ? `<section class="ex"><div><h3>Carousel slides</h3><p class="hint">All ${n} steps as numbered PNGs in one .zip, ready to post as an Instagram or LinkedIn carousel.</p></div>
+          <button class="btn" data-ex="carousel">${icon("download")}Save ${n} slides</button></section>` : ""}
         <section class="ex"><div><h3>Video</h3><p class="hint">${rec ? `Recorded live in your browser, so it takes as long as it plays: about ${Math.ceil(f / fps)} s per loop. MP4 where the browser can, WebM otherwise.` : "This browser can't record video. Try Chrome, Edge or Safari."}</p>
-          <label class="lbl lbl--inline">Loops <input type="number" min="1" max="30" value="${doc.steps.length > 1 ? 4 : 1}" data-loops></label>
+          <label class="lbl lbl--inline">Loops <input type="number" min="1" max="30" value="${n > 1 ? 4 : 1}" data-loops></label>
           <div class="meter" hidden><i></i></div></div>
           <button class="btn btn--hot" data-ex="video" ${rec ? "" : "disabled"}>${icon("play")}Record</button></section>
         <section class="ex"><div><h3>Project file</h3><p class="hint">Keeps every step and setting so you can carry on later or share it.</p></div>
           <button class="btn" data-ex="json">${icon("download")}Save .typera.json</button></section>
       </div>`;
     d.showModal();
+    d.querySelector("[data-wm]").onchange = (e) => store.set("typera:watermark", e.target.checked ? "1" : "0");
     d.onclick = async (e) => {
       if (e.target === d || e.target.closest("[data-close]")) return d.close();
       const b = e.target.closest("[data-ex]"); if (!b) return;
-      if (b.dataset.ex === "png") { await exportPNG(T, doc, S.cur); toast("PNG saved."); }
+      const watermark = d.querySelector("[data-wm]").checked;
+      if (b.dataset.ex === "png") { await exportPNG(T, doc, S.cur, { watermark }); toast("PNG saved."); }
+      if (b.dataset.ex === "carousel") { b.disabled = true; await exportCarousel(T, doc, { watermark }); b.disabled = false; toast("Slides saved."); }
       if (b.dataset.ex === "json") { exportProject(doc); toast("Project file saved."); }
       if (b.dataset.ex === "video") {
         const loops = Math.max(1, Math.min(30, +d.querySelector("[data-loops]").value || 1));
         const m = d.querySelector(".meter"), bar = m.querySelector("i");
         b.disabled = true; m.hidden = false;
-        try { const ext = await exportVideo(T, doc, loops, p => bar.style.width = (p * 100).toFixed(1) + "%"); toast(`Video saved (${ext.toUpperCase()}).`); }
+        try { const ext = await exportVideo(T, doc, loops, p => bar.style.width = (p * 100).toFixed(1) + "%", { watermark }); toast(`Video saved (${ext.toUpperCase()}).`); }
         catch (err) { toast("Recording failed: " + (err.message || err)); }
         b.disabled = false; m.hidden = true; bar.style.width = "0";
       }

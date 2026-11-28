@@ -62,7 +62,25 @@ export function renderFrame(ctx, W, H, T, doc, opts = {}) {
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   T.drawOverlay(ctx, W, H, doc, boil, { step: si, steps: n, frame });
+  if (opts.watermark) drawWatermark(ctx, W, H);
   return M;
+}
+
+// the little "made with typera" tag on exports
+export function drawWatermark(ctx, W, H) {
+  const u = Math.min(W, H) / 1000, fs = 22 * u, pad = 10 * u, label = "made with typera";
+  ctx.save();
+  ctx.font = `700 ${fs}px "Shantell Sans", system-ui, sans-serif`;
+  const tw = ctx.measureText(label).width, bw = tw + pad * 2 + fs * 1.1, bh = fs + pad * 1.4;
+  const x = W - bw - 26 * u, y = H - bh - 26 * u;
+  ctx.globalAlpha = .92;
+  ctx.fillStyle = "#fffdf8"; ctx.strokeStyle = "#1f1d1a"; ctx.lineWidth = 2 * u;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, bw, bh, bh / 2) : ctx.rect(x, y, bw, bh); ctx.fill(); ctx.stroke();
+  // tiny bean
+  ctx.fillStyle = "#ffc53d"; ctx.beginPath(); ctx.ellipse(x + pad + fs * .4, y + bh / 2, fs * .32, fs * .44, -.2, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#1f1d1a"; ctx.textBaseline = "middle";
+  ctx.fillText(label, x + pad + fs * 1.0, y + bh / 2 + u);
+  ctx.restore();
 }
 
 function drawObjects(ctx, T, doc, step, prev, frame, boil, ghost) {
