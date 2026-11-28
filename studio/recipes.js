@@ -63,9 +63,9 @@ const announce = {
   outputs: ["Reel / Story video", "Feed video", "Poster PNG"],
   style: "pop-art",
   fields: [
-    { key: "kicker", label: "Little label on top", value: "NEW", max: 24 },
+    { key: "kicker", label: "Little label on top", value: "NEW", max: 24, hint: "One or two words: NEW, SALE, TONIGHT…" },
     { key: "headline", label: "The big news", value: "Sourdough Saturdays", max: 60 },
-    { key: "details", label: "When, where, how much", value: "Every Saturday · 9 to 14h", max: 80 },
+    { key: "details", label: "When, where, how much", value: "Every Saturday · 9 to 14h", max: 80, hint: "Keep it to one line if you can." },
     { key: "cta", label: "What should people do?", value: "Come say hej", max: 40 },
     { key: "bean", label: "Bring the bean", type: "toggle", value: true },
   ],
@@ -122,9 +122,9 @@ const stepsRecipe = {
   carousel: true,
   fields: [
     { key: "title", label: "What's it about?", value: "Cold brew at home", max: 60 },
-    { key: "steps", label: "The steps, one per line", type: "textarea", value: "Grind 100 g coffee, nice and coarse\nAdd 1 litre of cold water and stir\nWait 14 hours. Sleeping helps.\nStrain it, pour over ice, feel smug", max: 600 },
+    { key: "steps", label: "The steps, one per line", hint: "Up to 9 steps. Short ones read best.", type: "textarea", value: "Grind 100 g coffee, nice and coarse\nAdd 1 litre of cold water and stir\nWait 14 hours. Sleeping helps.\nStrain it, pour over ice, feel smug", max: 600 },
     { key: "cta", label: "Last slide says", value: "Save this for later", max: 40 },
-    { key: "handle", label: "Your @handle (optional)", value: "", max: 30 },
+    { key: "handle", label: "Your @handle (optional)", value: "", max: 30, hint: "Goes on the last slide so people can find you." },
   ],
   videoLoops: 1,
   posterStep: () => 0,
@@ -192,7 +192,7 @@ const quote = {
   outputs: ["Reel / Story video", "Poster PNG"],
   style: "minimal",
   fields: [
-    { key: "quote", label: "The words", type: "textarea", value: "Make it wobbly.\nThen make it again.", max: 220 },
+    { key: "quote", label: "The words", hint: "Line breaks are kept. Under 25 words pops best.", type: "textarea", value: "Make it wobbly.\nThen make it again.", max: 220 },
     { key: "author", label: "Who said it (optional)", value: "a bean, probably", max: 40 },
     { key: "bean", label: "Bring the bean", type: "toggle", value: true },
   ],

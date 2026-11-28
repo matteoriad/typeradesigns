@@ -63,12 +63,20 @@ async function mountHome() {
   <div class="home">
     <header class="home-top">
       <a class="logo" href="#/">${window.TYPERA_LOGO}<span>typera</span></a>
-      <span class="chip chip--sun home-tag">early days, be gentle</span>
+      <nav class="home-nav" aria-label="Main">
+        <button class="mini" data-scroll=".jobs">Quick makers</button>
+        <button class="mini" data-scroll=".shelf">Styles</button>
+        <span class="chip chip--sun home-tag">early days, be gentle</span>
+      </nav>
     </header>
 
     <section class="hero">
       <h1>Animated posts, carousels<br>&amp; quotes that look <span class="scribble">hand-made</span>.<br><small>In about a minute.</small></h1>
       <p>Type a few words, pick a style, download a Reel, a Story or a stack of carousel slides. Want to fiddle? Every piece opens in a full studio.</p>
+      <div class="hero-cta">
+        <a class="btn btn--hot" href="#/make/announce">Make a post now</a>
+        <button class="btn" data-scroll=".jobs">See what it makes ↓</button>
+      </div>
     </section>
 
     <section class="jobs" aria-label="What do you need today?">
@@ -122,6 +130,9 @@ async function mountHome() {
     const doc = normalize(T.starters[0], T), { W, H } = sizeOf(doc);
     const k = 560 / W; c.width = Math.round(W * k); c.height = Math.round(H * k);
     return { c, ctx: c.getContext("2d"), T, doc };
+  });
+  app.querySelector(".home").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-scroll]"); if (b) app.querySelector(b.dataset.scroll)?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   // job cards preview each recipe's sample in its suggested style
   for (const c of app.querySelectorAll("canvas[data-job]")) {

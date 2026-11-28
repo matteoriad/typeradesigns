@@ -34,6 +34,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
       </label>
       <input class="field bar-name" data-k="d.name" aria-label="Name of this piece" />
       <div class="bar-actions">
+        <button class="btn btn--icon" data-act="help" title="How this works">?</button>
         <button class="btn" data-act="new">New</button>
         <button class="btn btn--icon" data-act="undo" title="Undo (Ctrl/⌘ Z)">${icon("undo")}</button>
         <button class="btn btn--icon" data-act="redo" title="Redo (Ctrl/⌘ ⇧ Z)">${icon("redo")}</button>
@@ -59,13 +60,17 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
 
     <main class="stage">
       <div class="stage-box"><canvas class="cv" tabindex="0" aria-label="Canvas. Click things to select them, drag to move."></canvas></div>
-      <div class="coach panel" hidden>
-        <b>How this works, in 4 moves</b>
+      <div class="stage-empty" hidden>
+        <b>A blank page. Lovely.</b>
+        <span>Add <button class="linkish" data-add="text">some text</button> or <button class="linkish" data-add="bean">the bean</button>, or drag any part from the left.</span>
+      </div>
+      <div class="coach panel" hidden role="note">
+        <b>How this works</b>
         <ol>
-          <li>Click anything on the page and drag it. Corner dot = size, top dot = rotate.</li>
-          <li>Add a step below. It starts as a copy of the one you're on.</li>
-          <li>Move things into their next pose. The ghost shows the step before.</li>
-          <li>Hit <b>Play</b>. Parts snap between steps, they don't slide. That's the charm.</li>
+          <li><b>Drag</b> things on the page. Yellow dot resizes, green dot rotates.</li>
+          <li><b>Add a step</b> below: it copies the one you're on.</li>
+          <li><b>Move things</b> into their next pose. The ghost shows the last one.</li>
+          <li><b>Play.</b> Done? Export.</li>
         </ol>
         <button class="btn btn--mint" data-act="coach-ok">Got it</button>
       </div>
@@ -113,6 +118,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     if (all || layersToo) renderLayers();
     if (all || timeline) renderTimeline();
     updateBar();
+    $(".stage-empty").hidden = doc.objects.length > 0;
     clearTimeout(thumbTimer); thumbTimer = setTimeout(renderThumbs, 120);
     draw();
   }
@@ -153,6 +159,19 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
       if (l.x >= b.x - pad && l.x <= b.x + b.w + pad && l.y >= b.y - pad && l.y <= b.y + b.h + pad) return o.id;
     }
     return null;
+  }
+  // the visual centre of an object in page units (its box centre, not its origin)
+  function centreOf(o, s) {
+    if (o.type === "arrow") return { x: (s.x + s.x2) / 2, y: (s.y + s.y2) / 2 };
+    const b = boundsOf(o, s);
+    return toPageFromLocal({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, s);
+  }
+  function centreOn(id, axis) {
+    const o = objById(id), s = stateOf(id); if (!o || !s) return;
+    snapshot(); const c = centreOf(o, s);
+    const dx = axis === "x" ? 500 - c.x : 0, dy = axis === "y" ? ph() / 2 - c.y : 0;
+    s.x += dx; s.y += dy; if (s.x2 != null) { s.x2 += dx; s.y2 += dy; }
+    changed({ layersToo: false });
   }
   function handlesOf(o, s) {
     if (o.type === "arrow") return { p1: { x: s.x, y: s.y }, p2: { x: s.x2, y: s.y2 } };
@@ -200,6 +219,13 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
       ctx.stroke(); ctx.setLineDash([]);
       return { o, h };
     };
+    if (S.guides) {
+      ctx.strokeStyle = "#ff3d9a"; ctx.lineWidth = 1.5 * k; ctx.setLineDash([8 * k, 6 * k]);
+      ctx.beginPath();
+      if (S.guides.x != null) { ctx.moveTo(S.guides.x, 0); ctx.lineTo(S.guides.x, ph()); }
+      if (S.guides.y != null) { ctx.moveTo(0, S.guides.y); ctx.lineTo(1000, S.guides.y); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
     if (S.hover && S.hover !== S.sel) outline(S.hover, false);
     const r = S.sel && outline(S.sel, true);
     if (r) {
@@ -251,7 +277,17 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     const s = stateOf(S.sel), d = S.drag;
     if (!s) return;
     if (d.mode === "move") {
-      const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+      let dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+      S.guides = null;
+      if (!e.altKey) {
+        // snap the object's visual centre to the page centre lines
+        const o = objById(S.sel), c0 = centreOf(o, d.st0);
+        const th = 7 * (cv.width / cv.clientWidth) / msc(), cx = 500, cy = ph() / 2;
+        const g = {};
+        if (Math.abs(c0.x + dx - cx) < th) { dx = cx - c0.x; g.x = cx; }
+        if (Math.abs(c0.y + dy - cy) < th) { dy = cy - c0.y; g.y = cy; }
+        if (g.x != null || g.y != null) S.guides = g;
+      }
       s.x = d.st0.x + dx; s.y = d.st0.y + dy;
       if (d.st0.x2 != null) { s.x2 = d.st0.x2 + dx; s.y2 = d.st0.y2 + dy; }
       cv.style.cursor = "grabbing";
@@ -267,11 +303,13 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     draw();
   });
 
-  const endDrag = () => { if (S.drag) { S.drag = null; changed({ layersToo: false }); } };
+  const endDrag = () => { S.guides = null; if (S.drag) { S.drag = null; changed({ layersToo: false }); } };
   cv.addEventListener("pointerup", endDrag);
   cv.addEventListener("pointercancel", endDrag);
   cv.addEventListener("pointerleave", () => { if (!S.drag && S.hover) { S.hover = null; draw(); } });
   cv.addEventListener("dblclick", () => { const o = S.sel && objById(S.sel); if (o?.type === "text") insp.querySelector('[data-k="o.text"]')?.focus(); });
+
+  $(".stage-empty").addEventListener("click", (e) => { const b = e.target.closest("[data-add]"); if (b) addFromSpec({ add: b.dataset.add }); });
 
   // drop from the library
   const stageBox = $(".stage-box");
@@ -389,8 +427,8 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
       const s = { x: 0, y: 0, r: 0, s: 1, v: 0, on: true };
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
       const b = T.objectBounds(g, o, s, mini);
-      const k = Math.min((c.width - 16) / b.w, (c.height - 16) / b.h, 1.2);
-      g.setTransform(k, 0, 0, k, c.width / 2 - (b.x + b.w / 2) * k, c.height / 2 - (b.y + b.h / 2) * k);
+      const k = Math.min((c.width - 34) / b.w, (c.height - 34) / b.h, 1);
+      g.setTransform(k, 0, 0, k, c.width / 2 - 4 - (b.x + b.w / 2) * k, c.height / 2 - 4 - (b.y + b.h / 2) * k);
       T.drawObject(g, o, s, 0, mini);
     });
   }
@@ -480,6 +518,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
         <div class="row">${numBox("s.r", "Rotate°", s.r)}${numBox("s.pct", "Size %", Math.round((s.s || 1) * 100))}</div></details>`;
     }
     h += `<div class="insp-actions">
+      <div class="row"><button class="btn" data-act="cx" title="Centre left to right">↔ Centre</button><button class="btn" data-act="cy" title="Centre top to bottom">↕ Middle</button></div>
       <button class="btn" data-act="everywhere" title="Copy this pose into every step">${icon("pin")}Same in every step</button>
       <div class="row">
         <button class="btn btn--icon" data-act="dup" title="Duplicate (Ctrl/⌘ D)">${icon("copy")}</button>
@@ -573,6 +612,8 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     else if (act === "fwd") restack(o.id, 1);
     else if (act === "back") restack(o.id, -1);
     else if (act === "everywhere") sameEverywhere(o.id);
+    else if (act === "cx") centreOn(o.id, "x");
+    else if (act === "cy") centreOn(o.id, "y");
     else if (act === "swap") { const s = stateOf(o.id); snapshot(); [s.x, s.y, s.x2, s.y2] = [s.x2, s.y2, s.x, s.y]; changed(); }
   });
   insp.addEventListener("toggle", (e) => { if (e.target.classList?.contains("pos")) S.posOpen = e.target.open; }, true);
@@ -584,7 +625,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
         <button class="step-pick" data-go="${i}" aria-label="Edit step ${i + 1}"><canvas class="thumb" data-thumb="${i}"></canvas></button>
         <div class="step-meta">
           <b>${i + 1}</b>
-          <label title="How many frames this pose holds">hold <input type="number" min="1" max="96" value="${st.hold}" data-hold="${i}"></label>
+          <label title="How long this pose stays on screen, in frames">hold <input type="number" min="1" max="96" value="${st.hold}" data-hold="${i}"><small data-secs="${i}">${(st.hold / (doc.settings.fps || 12)).toFixed(1)}s</small></label>
         </div>
         <div class="step-tools">
           <button data-dupstep="${i}" title="Duplicate step">${icon("copy")}</button>
@@ -602,6 +643,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
   }
   function updateInfo() {
     const f = totalFrames(doc), fps = doc.settings.fps || 12;
+    steps.querySelectorAll("[data-secs]").forEach(el => { const st = doc.steps[+el.dataset.secs]; if (st) el.textContent = (st.hold / fps).toFixed(1) + "s"; });
     $(".tl-info").textContent = doc.steps.length > 1
       ? `${doc.steps.length} steps · ${f} frames · ${(f / fps).toFixed(1)} s loop`
       : `1 step: that's a poster. Add a step to make it move.`;
@@ -650,6 +692,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     else if (a === "export") openExport();
     else if (a === "new") openNew();
     else if (a === "coach-ok") { $(".coach").hidden = true; store.set("typera:coached", "1"); }
+    else if (a === "help") { $(".coach").hidden = !$(".coach").hidden; }
   });
   root.querySelector("[data-style]").addEventListener("change", (e) => {
     const id = e.target.value; if (id === T.id) return;
