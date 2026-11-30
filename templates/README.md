@@ -23,6 +23,11 @@ The quickest start is to copy one of the existing styles and change the drawing 
 | `pop-art/` | Flat loud colour, fat outlines, halftone dots, spinning sunburst | bouncy |
 | `minimal/` | Solid silhouettes, one accent, hairline arrows, step counter | smooth |
 | `riso/` | Two-ink risograph zine, misregistration, grainy ink | snap, 8 fps |
+| `blueprint/` | Technical drawing: white hairlines, hatched fills, title block, measuring arrows | smooth |
+| `chalkboard/` | Dusty chalk on a green board, scribbled fills, smudges, wooden frame | snap, 10 fps |
+| `neon/` | Glowing tubes on a brick wall, hot white cores, the odd flicker | smooth, 24 fps |
+| `paper-cut/` | Construction-paper cut-outs, ragged edges, layered shadows, stop-motion nudges | snap |
+| `pixel/` | 8-bit game screen: chunky sprites, big pixels, scanlines, score bar | snap, 8 fps |
 
 ## Shared pieces (`_shared/`)
 
