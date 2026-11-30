@@ -7,5 +7,10 @@ export const TEMPLATES = [
   { id: "pop-art", load: () => import("./pop-art/template.js") },
   { id: "minimal", load: () => import("./minimal/template.js") },
   { id: "riso", load: () => import("./riso/template.js") },
+  { id: "blueprint", load: () => import("./blueprint/template.js") },
+  { id: "chalkboard", load: () => import("./chalkboard/template.js") },
+  { id: "neon", load: () => import("./neon/template.js") },
+  { id: "paper-cut", load: () => import("./paper-cut/template.js") },
+  { id: "pixel", load: () => import("./pixel/template.js") },
   // { id: "your-template", load: () => import("./your-template/template.js") },
 ];

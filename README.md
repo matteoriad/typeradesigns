@@ -59,6 +59,11 @@ templates/            one folder per style, plus index.js to register them
   pop-art/            flat loud colour, fat outlines, halftone dots, bouncy motion
   minimal/            solid silhouettes, one accent, hairline arrows, smooth motion
   riso/               two-ink risograph zine: overprint, misregistration, grainy ink
+  blueprint/          technical drawing: hairlines, hatched fills, title block, measuring arrows
+  chalkboard/         dusty chalk on a green board: broken lines, scribbled fills, wooden frame
+  neon/               glowing tubes on a brick wall: white-hot cores, halos, flicker
+  paper-cut/          construction-paper cut-outs: ragged edges, layered shadows, stop-motion
+  pixel/              8-bit game screen: chunky sprites, big pixels, scanlines, score bar
 ```
 
 Adding a new style is a new folder in `templates/`. See [templates/README.md](templates/README.md).
