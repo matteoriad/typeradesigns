@@ -7,6 +7,7 @@ import { eachLine, textBounds } from "../_shared/text.js";
 import { boundsFor, shapesFor } from "../_shared/parts.js";
 import { ASSETS } from "./assets.js";
 import { STARTERS } from "./starters.js";
+import photo from "./photo.js";
 
 const look = (doc) => ({ ink: doc.settings.ink, fill: mix(doc.settings.paper, "#ffffff", .25), wob: doc.settings.wobble / 10 });
 
@@ -15,6 +16,7 @@ export default {
   name: "IKEA Pop",
   blurb: "Assembly-manual pages: boiling pencil lines, parts that snap between poses, red dashed arrows.",
   kinds: ["animation", "poster"],
+  photo,                           // how an uploaded photo is converted into this style (./photo.js)
 
   defaults: {
     fps: 12, motion: "snap", tween: 4, arrowGrow: 3, wobble: 14,

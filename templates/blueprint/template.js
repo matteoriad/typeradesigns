@@ -6,6 +6,7 @@ import { hash, rnd, seedOf, tracePath, mix } from "../_shared/sketch.js";
 import { PARTS, part, shapesFor, boundsFor } from "../_shared/parts.js";
 import { eachLine, textBounds } from "../_shared/text.js";
 import { BEAN_STARTERS } from "../_shared/bean-starters.js";
+import photo from "./photo.js";
 
 const gear = Array.from({ length: 24 }, (_, i) => {
   const a = i / 24 * Math.PI * 2 + (i % 2 ? .08 : -.08), r = (i >> 1) % 2 ? 62 : 80;
@@ -78,6 +79,7 @@ export default {
   name: "Blueprint",
   blurb: "Technical drawing on cyan paper: white hairlines, hatched fills, a title block, and arrows that measure things.",
   kinds: ["animation", "poster"],
+  photo,                           // how an uploaded photo is converted into this style (./photo.js)
 
   defaults: {
     fps: 12, motion: "smooth", tween: 8, arrowGrow: 6,

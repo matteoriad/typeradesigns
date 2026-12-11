@@ -7,6 +7,7 @@
 // Things that appear or disappear between steps fade over the same frames.
 
 import { FORMATS } from "./doc.js";
+import { drawPhoto } from "./photo.js";
 
 export function sizeOf(doc) { const f = FORMATS[doc.format]; return { W: f.w, H: f.h }; }
 
@@ -55,10 +56,10 @@ export function renderFrame(ctx, W, H, T, doc, opts = {}) {
 
   if (onion && prev && si > 0) {
     ctx.save(); ctx.globalAlpha = .2;
-    drawObjects(ctx, T, doc, prev, null, 999, boil, true);
+    drawObjects(ctx, T, doc, prev, null, 999, boil, true, ph);
     ctx.restore();
   }
-  drawObjects(ctx, T, doc, cur, prev, frame, boil, false);
+  drawObjects(ctx, T, doc, cur, prev, frame, boil, false, ph);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   T.drawOverlay(ctx, W, H, doc, boil, { step: si, steps: n, frame });
@@ -83,7 +84,7 @@ export function drawWatermark(ctx, W, H) {
   ctx.restore();
 }
 
-function drawObjects(ctx, T, doc, step, prev, frame, boil, ghost) {
+function drawObjects(ctx, T, doc, step, prev, frame, boil, ghost, ph) {
   const grow = doc.settings.arrowGrow || 2;
   for (const obj of doc.objects) {
     const at = ghost ? (step.states[obj.id]?.on ? { s: step.states[obj.id], alpha: 1 } : null) : stateAt(doc, obj.id, step, prev, frame);
@@ -98,10 +99,13 @@ function drawObjects(ctx, T, doc, step, prev, frame, boil, ghost) {
         T.drawArrow(ctx, obj, s, boil, doc, was ? 1 : Math.min(1, (frame + 1) / grow));
       }
     } else {
+      // photos stay inside the page unless you say otherwise
+      if (obj.type === "photo" && obj.clip !== false) { ctx.beginPath(); ctx.rect(0, 0, 1000, ph); ctx.clip(); }
       ctx.translate(s.x, s.y);
       ctx.rotate((s.r || 0) * Math.PI / 180);
       ctx.scale(s.s || 1, s.s || 1);
-      T.drawObject(ctx, obj, s, boil, doc);
+      if (obj.type === "photo") drawPhoto(ctx, T, doc, obj, boil);
+      else T.drawObject(ctx, obj, s, boil, doc);
     }
     ctx.restore();
   }

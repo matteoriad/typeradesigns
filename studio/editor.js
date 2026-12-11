@@ -5,11 +5,12 @@ import { FORMATS, changeFormat, clone, locate, normalize, pageHeight, totalFrame
 import { renderFrame, sizeOf } from "./render.js";
 import { canRecord, exportCarousel, exportPNG, exportProject, exportVideo, readProject } from "./export.js";
 import { icon } from "./icons.js";
+import { drawPhoto, hasPhotos, importPhoto, onPhotoReady, packPhotos, photoBounds, photoFit, photoStyleOf } from "./photo.js";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode etc. */ } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; /* private mode, or full (big photos) */ } },
 };
 
 export function mountEditor(root, T, { starter, templates = [] } = {}) {
@@ -18,6 +19,17 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
   let doc = null;
   if (!starter) { try { doc = JSON.parse(store.get(KEY)); } catch { doc = null; } }
   doc = doc ? normalize(doc, T) : fromStarter(starter || T.starters[0].id);
+  // every photo seen in this session. Undo snapshots leave the (big) pictures out and borrow them back from here.
+  const bank = {};
+  const adopt = (d) => { Object.assign(bank, d.photos || {}); d.photos = bank; return d; };
+  const freeze = () => { const { photos, ...rest } = doc; return JSON.stringify(rest); };
+  const thaw = (str) => adopt(JSON.parse(str));
+  adopt(doc);
+  let warnedFull = false;
+  function persist() {
+    const ok = store.set(KEY, JSON.stringify({ ...doc, photos: packPhotos(doc) }));
+    if (!ok && hasPhotos(doc) && !warnedFull) { warnedFull = true; setTimeout(() => toast("That photo is too big to autosave here. Export a project file to keep it."), 400); }
+  }
 
   const S = { cur: 0, sel: null, hover: null, playing: false, playFrame: 0, playStep: -1, boil: 0, onion: true, drag: null, M: null };
   const undoStack = [], redoStack = [];
@@ -52,6 +64,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
         <div class="quick">
           <button class="tile tile--text" draggable="true" data-add="text" title="Add text">${icon("text")}<span>Text</span></button>
           <button class="tile tile--arrow" draggable="true" data-add="arrow" title="Add an arrow">${icon("arrow")}<span>Arrow</span></button>
+          <label class="tile tile--photo" title="Upload a photo. It becomes the background, redrawn in this style. You can also drop or paste one onto the page.">${icon("photo")}<span>Photo</span><input type="file" accept="image/*" hidden data-photo-file></label>
         </div>
         <div class="lib"></div>
       </div>
@@ -62,7 +75,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
       <div class="stage-box"><canvas class="cv" tabindex="0" aria-label="Canvas. Click things to select them, drag to move."></canvas></div>
       <div class="stage-empty" hidden>
         <b>A blank page. Lovely.</b>
-        <span>Add <button class="linkish" data-add="text">some text</button> or <button class="linkish" data-add="bean">the bean</button>, or drag any part from the left.</span>
+        <span>Add <button class="linkish" data-add="text">some text</button> or <button class="linkish" data-add="bean">the bean</button>, drag any part from the left, or drop a photo here.</span>
       </div>
       <div class="coach panel" hidden role="note">
         <b>How this works</b>
@@ -100,11 +113,11 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
   function snapshot(tag) {
     const now = Date.now();
     if (tag && tag === lastTag && now - lastTime < 900) { lastTime = now; return; }
-    undoStack.push(JSON.stringify(doc)); if (undoStack.length > 100) undoStack.shift();
+    undoStack.push(freeze()); if (undoStack.length > 100) undoStack.shift();
     redoStack.length = 0; lastTag = tag || ""; lastTime = now;
   }
-  function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(doc)); doc = JSON.parse(undoStack.pop()); afterSwap(); }
-  function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(doc)); doc = JSON.parse(redoStack.pop()); afterSwap(); }
+  function undo() { if (!undoStack.length) return; redoStack.push(freeze()); doc = thaw(undoStack.pop()); afterSwap(); }
+  function redo() { if (!redoStack.length) return; undoStack.push(freeze()); doc = thaw(redoStack.pop()); afterSwap(); }
   function afterSwap() {
     S.cur = Math.min(S.cur, doc.steps.length - 1);
     if (S.sel && !objById(S.sel)) S.sel = null;
@@ -113,7 +126,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
 
   let thumbTimer = 0;
   function changed({ all = false, inspector = true, layersToo = true, timeline = false } = {}) {
-    store.set(KEY, JSON.stringify(doc));
+    persist();
     if (all || inspector) renderInspector();
     if (all || layersToo) renderLayers();
     if (all || timeline) renderTimeline();
@@ -143,7 +156,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     const a = (s.r || 0) * Math.PI / 180, k = s.s || 1;
     return { x: s.x + (l.x * Math.cos(a) - l.y * Math.sin(a)) * k, y: s.y + (l.x * Math.sin(a) + l.y * Math.cos(a)) * k };
   }
-  const boundsOf = (o, s) => { ctx.save(); const b = T.objectBounds(ctx, o, s, doc); ctx.restore(); return b; };
+  const boundsOf = (o, s) => { if (o.type === "photo") return photoBounds(o); ctx.save(); const b = T.objectBounds(ctx, o, s, doc); ctx.restore(); return b; };
   function segDist(p, a, b) {
     const vx = b.x - a.x, vy = b.y - a.y, L = vx * vx + vy * vy || 1;
     const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / L));
@@ -153,7 +166,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     const tol = 14 / msc();
     for (let i = doc.objects.length - 1; i >= 0; i--) {
       const o = doc.objects[i], s = stateOf(o.id);
-      if (!s || !s.on) continue;
+      if (!s || !s.on || (o.type === "photo" && o.locked)) continue;
       if (o.type === "arrow") { if (segDist(p, s, { x: s.x2, y: s.y2 }) < tol + 6) return o.id; continue; }
       const l = toLocal(p, s), b = boundsOf(o, s), pad = tol / (s.s || 1);
       if (l.x >= b.x - pad && l.x <= b.x + b.w + pad && l.y >= b.y - pad && l.y <= b.y + b.h + pad) return o.id;
@@ -317,6 +330,8 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
   stageBox.addEventListener("dragleave", () => stageBox.classList.remove("is-drop"));
   stageBox.addEventListener("drop", (e) => {
     e.preventDefault(); stageBox.classList.remove("is-drop");
+    const file = [...(e.dataTransfer.files || [])].find(f => /^image\//.test(f.type));
+    if (file) return addPhoto(file);
     let spec; try { spec = JSON.parse(e.dataTransfer.getData("text/plain")); } catch { return; }
     if (spec?.add) addFromSpec(spec, toPage(e));
   });
@@ -348,6 +363,51 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     changed();
     if (o.type === "text") setTimeout(() => { const t = insp.querySelector('[data-k="o.text"]'); t?.focus(); t?.select(); }, 30);
   }
+  // ---------- photos ----------
+  async function addPhoto(file) {
+    let p;
+    try { p = await importPhoto(file); } catch (e) { return toast(e.message || "That photo didn't open."); }
+    snapshot();
+    bank[p.id] = p.src;
+    const size = photoFit(p.w, p.h, ph(), "cover");
+    const o = { id: uid("p"), type: "photo", name: uniqueName("Photo"), photo: p.id, w: size.w, h: size.h, iw: p.w, ih: p.h, detail: 50, contrast: 0, bright: 0, fade: 0 };
+    doc.objects.unshift(o); // at the very back: it's a background
+    doc.steps.forEach(st => st.states[o.id] = { x: 500, y: ph() / 2, r: 0, s: 1, v: 0, on: true });
+    S.sel = o.id; changed();
+    toast(`Photo in, redrawn as “${photoStyleOf(T).name}”. Drag it to move, yellow dot to resize.`);
+  }
+  async function replacePhoto(o, file) {
+    let p;
+    try { p = await importPhoto(file); } catch (e) { return toast(e.message || "That photo didn't open."); }
+    snapshot();
+    bank[p.id] = p.src;
+    Object.assign(o, { photo: p.id, iw: p.w, ih: p.h, h: o.w * p.h / p.w });
+    changed();
+  }
+  // resize to cover or fit the page, centred, in the step you're on
+  function fitPhoto(o, mode) {
+    snapshot();
+    const size = photoFit(o.iw || o.w, o.ih || o.h, ph(), mode);
+    o.w = size.w; o.h = size.h;
+    Object.assign(stateOf(o.id), { x: 500, y: ph() / 2, r: 0, s: 1 });
+    changed();
+  }
+  function photoToBackground(o) {
+    snapshot();
+    doc.objects = [o, ...doc.objects.filter(x => x !== o)];
+    const size = photoFit(o.iw || o.w, o.ih || o.h, ph(), "cover");
+    o.w = size.w; o.h = size.h;
+    doc.steps.forEach(st => st.states[o.id] = { x: 500, y: ph() / 2, r: 0, s: 1, v: 0, on: true });
+    changed();
+    toast("Behind everything, filling the page, in every step.");
+  }
+  function onPaste(e) {
+    if (!alive || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || document.querySelector("dialog[open]")) return;
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+    if (item) { e.preventDefault(); addPhoto(item.getAsFile()); }
+  }
+  window.addEventListener("paste", onPaste);
+
   function removeObj(id) {
     snapshot(); doc.objects = doc.objects.filter(o => o.id !== id);
     doc.steps.forEach(st => delete st.states[id]);
@@ -443,6 +503,11 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     const eye = e.target.closest("[data-eye]"); if (eye) return toggleShow(eye.dataset.eye);
     const row = e.target.closest("[data-layer]"); if (row) { S.sel = row.dataset.layer; changed({ layersToo: true }); }
   });
+  root.querySelector(".side--left").addEventListener("change", (e) => {
+    if (!e.target.matches("[data-photo-file]")) return;
+    const f = e.target.files[0]; e.target.value = "";
+    if (f) addPhoto(f);
+  });
   root.querySelector(".side--left").addEventListener("dragstart", (e) => {
     const t = e.target.closest("[data-add]"); if (!t) return;
     e.dataTransfer.setData("text/plain", JSON.stringify({ add: t.dataset.add }));
@@ -454,7 +519,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     if (!doc.objects.length) { layers.innerHTML = `<li class="empty">Nothing on the page yet. Add something from “Add stuff”.</li>`; return; }
     layers.innerHTML = [...doc.objects].reverse().map(o => {
       const s = stateOf(o.id), on = s?.on;
-      const kind = o.type === "text" ? "T" : o.type === "arrow" ? "→" : "◆";
+      const kind = o.type === "text" ? "T" : o.type === "arrow" ? "→" : o.type === "photo" ? (o.locked ? "🔒" : "▣") : "◆";
       return `<li class="layer ${o.id === S.sel ? "is-sel" : ""} ${on ? "" : "is-off"}" data-layer="${esc(o.id)}">
         <button class="eye" data-eye="${esc(o.id)}" title="${on ? "Hide" : "Show"} in this step" aria-label="${on ? "Hide" : "Show"} ${esc(o.name)} in this step">${icon(on ? "eye" : "eyeOff")}</button>
         <span class="layer-kind">${kind}</span><span class="layer-name">${esc(o.name)}</span></li>`;
@@ -486,7 +551,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     if (!o) return renderPagePanel();
     const s = stateOf(o.id) || {};
     const variants = T.variantsOf(o);
-    let h = `<div class="insp-head"><span class="chip ${o.type === "text" ? "chip--blush" : o.type === "arrow" ? "chip--sun" : "chip--mint"}">${o.type === "text" ? "Text" : o.type === "arrow" ? "Arrow" : "Part"}</span>
+    let h = `<div class="insp-head"><span class="chip ${o.type === "text" ? "chip--blush" : o.type === "arrow" ? "chip--sun" : "chip--mint"}">${o.type === "text" ? "Text" : o.type === "arrow" ? "Arrow" : o.type === "photo" ? "Photo" : "Part"}</span>
       <button class="btn btn--icon btn--ghost" data-act="deselect" title="Done (Esc)">${icon("x")}</button></div>
       <input class="field insp-name" data-k="o.name" value="${esc(o.name)}" aria-label="Name">
       ${tog("s.on", `Show in step ${S.cur + 1}`, s.on)}`;
@@ -499,6 +564,18 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
         ${num("o.spacing", "Letter spacing", o.spacing || 0, -20, 60)}
         <div class="lbl">Align<div class="seg">${["left", "center", "right"].map(a => `<button class="${(o.align || "center") === a ? "is-on" : ""}" data-align="${a}">${a}</button>`).join("")}</div></div>
         ${colorPick("o.color", o.color)}`;
+    } else if (o.type === "photo") {
+      const F = photoStyleOf(T);
+      h += `<p class="photo-note"><b>${esc(F.name)}</b>${esc(F.about || "The photo, redrawn in this style.")}</p>
+        ${tog("o.raw", "Show the original photo", o.raw)}
+        ${o.raw ? "" : num("o.detail", "Detail", o.detail ?? 50, 0, 100) + num("o.contrast", "Contrast", o.contrast ?? 0, -50, 50) + num("o.bright", "Brightness", o.bright ?? 0, -50, 50)
+          + tog("o.see", "Let the page show through", o.see !== false)}
+        ${num("o.fade", "Fade", o.fade ?? 0, 0, 90, 1, "%")}
+        ${tog("o.clip", "Keep inside the page", o.clip !== false)}
+        ${tog("o.locked", "Lock it (clicks go to things on top)", !!o.locked)}
+        <div class="row"><button class="btn" data-act="cover" title="Fill the whole page, centred">Fill page</button><button class="btn" data-act="fit" title="Show the whole photo, centred">Fit inside</button></div>
+        <button class="btn" data-act="tobg" title="Send to the back, fill the page, same in every step">Make it the background</button>
+        <label class="btn btn--ghost">Replace photo…<input type="file" accept="image/*" hidden data-replace-photo></label>`;
     } else if (o.type === "arrow") {
       h += `${colorPick("o.color", o.color || "accent")}${num("o.weight", "Thickness", o.weight || 7, 2, 16)}
         <button class="btn" data-act="swap">${icon("swap")}Flip direction</button>`;
@@ -563,7 +640,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
       if (key === "fillOn") o.fill = el.checked ? undefined : false;
       else if (key === "color" && raw === "auto") delete o.color;
       else if (el.type === "checkbox") o[key] = el.checked;
-      else if (["size", "spacing", "lines", "weight"].includes(key)) { if (!isNaN(n)) o[key] = n; }
+      else if (["size", "spacing", "lines", "weight", "detail", "contrast", "bright", "fade"].includes(key)) { if (!isNaN(n)) o[key] = n; }
       else o[key] = raw;
       if (key === "name") renderLayers();
     } else if (scope === "s" && s) {
@@ -586,10 +663,15 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     applyField(k, el.value, el);
     // keep the slider and its number box in step
     insp.querySelectorAll(`[data-k="${k}"]`).forEach(x => { if (x !== el && x.type !== "color") x.value = el.value; });
-    store.set(KEY, JSON.stringify(doc)); draw();
+    persist(); draw();
     clearTimeout(thumbTimer); thumbTimer = setTimeout(renderThumbs, 200);
   });
   insp.addEventListener("change", (e) => {
+    if (e.target.matches("[data-replace-photo]")) {
+      const f = e.target.files[0], o = S.sel && objById(S.sel); e.target.value = "";
+      if (f && o?.type === "photo") replacePhoto(o, f);
+      return;
+    }
     const el = e.target, k = el.dataset.k; if (!k) return;
     if (el.type === "checkbox" || el.tagName === "SELECT") { snapshot(); applyField(k, el.value, el); }
     if (k.startsWith("o.color")) { /* custom colour picked */ }
@@ -614,6 +696,8 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     else if (act === "everywhere") sameEverywhere(o.id);
     else if (act === "cx") centreOn(o.id, "x");
     else if (act === "cy") centreOn(o.id, "y");
+    else if (act === "cover" || act === "fit") fitPhoto(o, act === "cover" ? "cover" : "contain");
+    else if (act === "tobg") photoToBackground(o);
     else if (act === "swap") { const s = stateOf(o.id); snapshot(); [s.x, s.y, s.x2, s.y2] = [s.x2, s.y2, s.x, s.y]; changed(); }
   });
   insp.addEventListener("toggle", (e) => { if (e.target.classList?.contains("pos")) S.posOpen = e.target.open; }, true);
@@ -682,7 +766,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     root.querySelector('[data-act="undo"]').disabled = !undoStack.length;
     root.querySelector('[data-act="redo"]').disabled = !redoStack.length;
   }
-  $(".bar-name").addEventListener("input", (e) => { snapshot("name"); doc.name = e.target.value; store.set(KEY, JSON.stringify(doc)); });
+  $(".bar-name").addEventListener("input", (e) => { snapshot("name"); doc.name = e.target.value; persist(); });
   studioEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]"); if (!b || insp.contains(b) || steps.contains(b)) return;
     const a = b.dataset.act;
@@ -697,7 +781,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
   root.querySelector("[data-style]").addEventListener("change", (e) => {
     const id = e.target.value; if (id === T.id) return;
     // same objects and steps; the new style brings its own look and motion
-    const keep = { name: doc.name, kind: doc.kind, format: doc.format, objects: doc.objects, steps: doc.steps, settings: {} };
+    const keep = { name: doc.name, kind: doc.kind, format: doc.format, objects: doc.objects, steps: doc.steps, photos: packPhotos(doc), settings: {} };
     store.set(`typera:${id}:doc`, JSON.stringify(keep));
     store.set("typera:switched", "1");
     location.hash = `#/t/${id}`;
@@ -723,11 +807,11 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
     d.onclick = (e) => {
       if (e.target === d || e.target.closest("[data-close]")) return d.close();
       const s = e.target.closest("[data-starter]");
-      if (s) { snapshot(); doc = fromStarter(s.dataset.starter); S.cur = 0; S.sel = null; setPlaying(false); fitCanvas(); changed({ all: true }); d.close(); }
+      if (s) { snapshot(); doc = adopt(fromStarter(s.dataset.starter)); S.cur = 0; S.sel = null; setPlaying(false); fitCanvas(); changed({ all: true }); d.close(); }
     };
     d.querySelector("[data-open]").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      try { const j = await readProject(f); snapshot(); doc = normalize(j, T); S.cur = 0; S.sel = null; fitCanvas(); changed({ all: true }); d.close(); }
+      try { const j = await readProject(f); snapshot(); doc = adopt(normalize(j, T)); S.cur = 0; S.sel = null; fitCanvas(); changed({ all: true }); d.close(); }
       catch { toast("That file didn't open. Is it a .typera.json project?"); }
     };
   }
@@ -822,6 +906,7 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
   window.__typera = { get doc() { return doc; }, state: S, hitTest, toPage };
 
   // ---------- go ----------
+  onPhotoReady(() => { if (!alive) return; draw(); clearTimeout(thumbTimer); thumbTimer = setTimeout(renderThumbs, 150); });
   renderLibrary(); changed({ all: true });
   if (!store.get("typera:coached")) $(".coach").hidden = false;
   if (store.get("typera:switched")) { store.set("typera:switched", ""); setTimeout(() => toast(`Same piece, now in ${T.name}.`), 300); }
@@ -829,5 +914,5 @@ export function mountEditor(root, T, { starter, templates = [] } = {}) {
   document.fonts?.ready.then(() => Promise.all((T.fonts || []).map(f => document.fonts.load(`40px "${f}"`).catch(() => {}))))
     .then(() => { if (alive) { drawLibraryPreviews(); renderThumbs(); draw(); } });
 
-  return () => { alive = false; ro.disconnect(); window.removeEventListener("keydown", onKey); };
+  return () => { alive = false; ro.disconnect(); window.removeEventListener("keydown", onKey); window.removeEventListener("paste", onPaste); onPhotoReady(null); };
 }

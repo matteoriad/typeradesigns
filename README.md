@@ -32,6 +32,10 @@ The makers live in `studio/recipes.js`: each recipe is a list of fields plus a `
 ## How the studio works
 
 - **Add stuff**: click a part to drop it on the page, or drag it where you want it. Text and Arrow are at the top.
+- **Photo**: upload one (or drop / paste it onto the page). It goes in at the back, filling the page, and is redrawn
+  in the current style. Drag, resize and rotate it like anything else; the right panel has Detail, Contrast,
+  Brightness, Fade, *Fill page* / *Fit inside*, *Lock it* (so clicks reach the things on top) and *Show the original photo*.
+  Switch style and the same photo is redrawn in the new one.
 - **On the page**: click to select, drag to move. Yellow dot = size, green dot = rotate (hold ⇧ to snap). Arrows have a dot at each end.
 - **Steps** (bottom): each step is a pose. *Add step* copies the one you're on; move things into their next position.
   The faint ghost is the previous step. *Hold* is how many frames a step stays on screen.
@@ -53,8 +57,10 @@ studio/               the editor every template shares (routing, canvas, timelin
   recipes.js          the quick makers: fields in, document out
   make.js             the quick-maker page
   zip.js              tiny zip writer for carousel slides and multi-size bundles
+  photo.js            photo upload, storage, per-style conversion cache, drawing
 templates/            one folder per style, plus index.js to register them
-  _shared/            parts library (the bean & friends), drawing + text helpers, bean starters
+  _shared/            parts library (the bean & friends), drawing + text helpers, bean starters,
+                      photo-kit.js (pixel tools every style's photo.js uses)
   ikea-pop/           assembly-manual pages: boiling lines, snapping parts, red dashed arrows
   pop-art/            flat loud colour, fat outlines, halftone dots, bouncy motion
   minimal/            solid silhouettes, one accent, hairline arrows, smooth motion
@@ -65,5 +71,22 @@ templates/            one folder per style, plus index.js to register them
   paper-cut/          construction-paper cut-outs: ragged edges, layered shadows, stop-motion
   pixel/              8-bit game screen: chunky sprites, big pixels, scanlines, score bar
 ```
+
+### Photo looks
+
+Every style has its own `photo.js` that turns a photo into that style. No AI, no server: plain, deterministic pixel
+code, so the same photo and settings always give the same picture. They follow the style's colour settings live.
+
+| Style | Photo look |
+| --- | --- |
+| IKEA Pop | Manual line art: pencil outlines + two flat greys, lines boil |
+| Pop Art | Comic print: loud colours by hue, Ben-Day dots, fat black outlines |
+| Minimal | Solid silhouettes: three calm tones, one accent where the photo is most colourful |
+| Riso | Two-ink print: split into both inks, grainy screen, overprinted off-register |
+| Blueprint | Technical drawing: white hairlines, hatched and cross-hatched shadows |
+| Chalkboard | Chalk drawing: streaky strokes, broken contours, coloured chalks; dust re-settles each frame |
+| Neon | Neon sign: contours as glowing tubes with halos, screened onto the brick wall, flickers |
+| Paper Cut | Paper cut-out: 3–6 paper layers, ragged scissor edges, soft shadows |
+| Pixel Arcade | 8-bit sprite: big pixels in the screen palette with a Bayer dither |
 
 Adding a new style is a new folder in `templates/`. See [templates/README.md](templates/README.md).

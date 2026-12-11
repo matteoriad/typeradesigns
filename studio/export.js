@@ -4,6 +4,7 @@
 import { locate, totalFrames } from "./doc.js";
 import { renderFrame, sizeOf } from "./render.js";
 import { makeZip } from "./zip.js";
+import { packPhotos, preparePhotos } from "./photo.js";
 
 export const slug = (s) => (s || "typera").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "typera";
 
@@ -18,6 +19,7 @@ const canvasFor = (doc) => { const { W, H } = sizeOf(doc); const c = document.cr
 const toBlob = (c) => new Promise(res => c.toBlob(res, "image/png"));
 
 export async function pngBlob(T, doc, step, { watermark = false } = {}) {
+  await preparePhotos(T, doc);
   const c = canvasFor(doc);
   renderFrame(c.getContext("2d"), c.width, c.height, T, doc, { step, boil: 3, watermark });
   return toBlob(c);
@@ -46,6 +48,7 @@ export function canRecord() {
 
 // records `loops` passes in real time and returns { blob, ext }
 export async function recordVideo(T, doc, loops = 1, { watermark = false, onProgress } = {}) {
+  await preparePhotos(T, doc);
   const c = canvasFor(doc); const { width: W, height: H } = c;
   c.style.cssText = "position:fixed;left:-99999px;top:0";
   document.body.appendChild(c);
@@ -76,6 +79,8 @@ export async function exportVideo(T, doc, loops, onProgress, opts = {}) {
 }
 
 export function exportProject(doc) {
+  // photos travel inside the project file, but only the ones still on the page
+  doc = { ...doc, photos: packPhotos(doc) };
   download(new Blob([JSON.stringify(doc, null, 1)], { type: "application/json" }), `${slug(doc.name)}.typera.json`);
 }
 

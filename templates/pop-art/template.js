@@ -5,6 +5,7 @@ import { mix, rnd, seedOf, localOffset, tracePath } from "../_shared/sketch.js";
 import { PARTS, part, shapesFor, boundsFor } from "../_shared/parts.js";
 import { eachLine, textBounds } from "../_shared/text.js";
 import { BEAN_STARTERS } from "../_shared/bean-starters.js";
+import photo from "./photo.js";
 
 const PAL = { yellow: "#ffe14d", pink: "#ff5fa2", cyan: "#2ec4f1", red: "#ff3b30", white: "#ffffff", black: "#141414" };
 const LABEL = { yellow: "Yellow", pink: "Pink", cyan: "Cyan", red: "Red", white: "White", black: "Black" };
@@ -83,6 +84,7 @@ export default {
   name: "Pop Art",
   blurb: "Comic-book loud: flat colours, fat outlines, halftone dots, a spinning sunburst and bouncy moves.",
   kinds: ["animation", "poster"],
+  photo,                           // how an uploaded photo is converted into this style (./photo.js)
 
   defaults: {
     fps: 12, motion: "bouncy", tween: 4, arrowGrow: 2,
