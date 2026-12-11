@@ -37,6 +37,8 @@ The quickest start is to copy one of the existing styles and change the drawing 
   so each style can ink it its own way; `localOffset` for shadows and misregistration).
 - `text.js`: measuring and laying out multi-line text.
 - `bean-starters.js`: bean scenes that work in any style (they leave fonts and colours unset).
+- `photo-kit.js`: pixel tools for `photo.js` files: auto-levelled luminance, gaussian blur, XDoG ink lines, dilate,
+  value noise, warping, palette matching, Bayer matrix, compositing.
 
 Because documents only reference parts by name, a piece made in one style opens in any other.
 That's what the studio's style switcher does.
@@ -86,8 +88,38 @@ export default {
   drawOverlay(ctx, W, H, doc, boil) {},            // canvas pixels (grain, vignette…)
 
   objectBounds(ctx, obj, state, doc) {},  // local box {x,y,w,h} used for clicking and handles
+
+  photo,                           // optional: how an uploaded photo is redrawn (see "Photo looks")
 };
 ```
+
+## Photo looks (`photo.js`)
+
+Each style converts uploaded photos its own way. Put a `photo.js` next to `template.js`, import it and add `photo` to
+the template object. Without one, the studio falls back to squeezing the photo into the style's `palette`.
+
+```js
+import { luma, xdog, blur, canvasImage, over, rgb, det } from "../_shared/photo-kit.js";
+
+export default {
+  name: "My look",                     // shown in the photo panel
+  about: "One sentence.",
+  uses: ["paper", "ink"],              // the doc.settings it reads (so changing others doesn't redo the work)
+  frames: (S) => 3,                    // optional: several versions that cycle (boiling lines, drifting ink)
+  blend: (P, S) => "multiply",         // optional: how it's laid on the page ("screen", "multiply"…)
+  alpha: (boil, S) => 1,               // optional: per-frame opacity (flicker)
+  crisp: false,                        // optional: draw without smoothing (pixel art)
+
+  // img = { w, h, data: RGBA bytes, u: pixels per page unit }
+  // P   = { detail: 0..100, contrast: -50..50, bright: -50..50, see: page shows through? }
+  // S   = doc.settings; frame = 0..frames-1; memo = {} kept across a photo's frames for heavy shared work
+  render(img, P, S, frame, memo) { return canvasImage(img.w, img.h); },
+};
+```
+
+It must be deterministic: no `Math.random()`; use `hash2(x, y, seed)` or `noise(...)` from the kit with fixed seeds.
+Leave the paper transparent when `P.see` is true so the page (grid, sunburst, bricks…) shows through.
+Work in page units through `img.u` (e.g. a line `1.5 * u` pixels wide) so the look holds at any photo size.
 
 `boil` is a frame counter that keeps ticking even when nothing moves. Use it as a random seed
 if your style should shimmer; ignore it if your style is clean.
@@ -104,7 +136,9 @@ if your style should shimmer; ignore it if your style is clean.
     { id: "bean", type: "shape", asset: "bean", name: "Bean" },
     { id: "hi", type: "text", name: "Hi", text: "Hi", font: "Shantell Sans", size: 120, weight: 800, color: "ink" },
     { id: "a1", type: "arrow", name: "Arrow", color: "accent" },
+    { id: "bg", type: "photo", name: "Photo", photo: "ph1", w: 1000, h: 1250, detail: 50 },  // see studio/photo.js
   ],
+  photos: { ph1: "data:image/jpeg;base64,..." },   // the pictures photo objects use
   steps: [                      // each step is a pose; playback cuts between them
     { hold: 6, states: {
       bean: { x: 500, y: 600, r: 0, s: 1, v: 0, on: true },   // v = which look

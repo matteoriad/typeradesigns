@@ -6,6 +6,7 @@ import { hash, rnd, seedOf, tracePath, mix } from "../_shared/sketch.js";
 import { PARTS, part, shapesFor, boundsFor } from "../_shared/parts.js";
 import { eachLine, textBounds } from "../_shared/text.js";
 import { BEAN_STARTERS } from "../_shared/bean-starters.js";
+import photo from "./photo.js";
 
 const ASSETS = {
   ...PARTS,
@@ -64,6 +65,7 @@ export default {
   name: "Pixel Arcade",
   blurb: "An 8-bit game screen: chunky outlined sprites, big square pixels, CRT scanlines and a score that ticks up.",
   kinds: ["animation", "poster"],
+  photo,                           // how an uploaded photo is converted into this style (./photo.js)
 
   defaults: {
     fps: 8, motion: "snap", tween: 2, arrowGrow: 2,

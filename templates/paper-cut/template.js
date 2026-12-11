@@ -6,6 +6,7 @@ import { hash, rnd, seedOf, samplePoints, smoothPath, mix } from "../_shared/ske
 import { PARTS, part, shapesFor, boundsFor } from "../_shared/parts.js";
 import { eachLine, textBounds } from "../_shared/text.js";
 import { BEAN_STARTERS } from "../_shared/bean-starters.js";
+import photo from "./photo.js";
 
 const rays = Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2, r = i % 2 ? 70 : 105; return [Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r)]; });
 const ASSETS = {
@@ -103,6 +104,7 @@ export default {
   name: "Paper Cut",
   blurb: "Construction-paper cut-outs with ragged scissor edges, layered shadows, paper fibres and stop-motion nudges.",
   kinds: ["animation", "poster"],
+  photo,                           // how an uploaded photo is converted into this style (./photo.js)
 
   defaults: {
     fps: 12, motion: "snap", tween: 3, arrowGrow: 3,

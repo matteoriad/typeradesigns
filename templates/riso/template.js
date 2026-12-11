@@ -6,6 +6,7 @@ import { drawArrow as sketchArrow, hash, localOffset, mix, rnd, seedOf, tracePat
 import { PARTS, part, shapesFor, boundsFor } from "../_shared/parts.js";
 import { eachLine, textBounds } from "../_shared/text.js";
 import { BEAN_STARTERS } from "../_shared/bean-starters.js";
+import photo from "./photo.js";
 
 const petals = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2, r = i % 2 ? 40 : 78; return [Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r)]; });
 const ASSETS = {
@@ -78,6 +79,7 @@ export default {
   name: "Riso Print",
   blurb: "Two-ink zine print: fluoro pink and blue overprinting, wobbly registration, grainy ink, flip-book jumps.",
   kinds: ["animation", "poster"],
+  photo,                           // how an uploaded photo is converted into this style (./photo.js)
 
   defaults: {
     fps: 8, motion: "snap", tween: 3, arrowGrow: 2,

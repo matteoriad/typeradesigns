@@ -1,6 +1,7 @@
 // Small hand-drawn-ish icon set. Slightly uneven on purpose.
 const P = {
   play: '<path d="M7 4.5 C 6.6 9, 6.8 15, 7.2 19.5 L 19 12.3 Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  photo: '<path d="M3.8 6.6 C 3.7 5.7, 4.3 5.1, 5.2 5.1 L 18.9 4.8 C 19.8 4.8, 20.3 5.4, 20.3 6.3 L 20.4 17.6 C 20.4 18.5, 19.8 19.1, 18.9 19.1 L 5.3 19.3 C 4.4 19.3, 3.9 18.7, 3.9 17.8 Z"/><path d="M4.3 16.4 L 9.3 11.2 L 13.4 15.2 L 15.6 13 L 20 17"/><circle cx="15.8" cy="8.9" r="1.6" fill="currentColor"/>',
   pause: '<path d="M8 5 L 8.3 19 M16 5.2 L 15.8 19" stroke-width="3.4"/>',
   undo: '<path d="M9 7.5 L 4.6 11.4 L 9.2 15"/><path d="M5 11.3 C 10 10.8, 16 10.5, 18.4 13.6 C 20 16, 18.6 18.8, 15.5 19.3"/>',
   redo: '<path d="M15 7.5 L 19.4 11.4 L 14.8 15"/><path d="M19 11.3 C 14 10.8, 8 10.5, 5.6 13.6 C 4 16, 5.4 18.8, 8.5 19.3"/>',

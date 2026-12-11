@@ -5,6 +5,7 @@ import { luminance, tracePath, seedOf } from "../_shared/sketch.js";
 import { PARTS, part, shapesFor, boundsFor } from "../_shared/parts.js";
 import { eachLine, textBounds } from "../_shared/text.js";
 import { BEAN_STARTERS } from "../_shared/bean-starters.js";
+import photo from "./photo.js";
 
 const ASSETS = {
   ...PARTS,
@@ -59,6 +60,7 @@ export default {
   name: "Minimal",
   blurb: "Quiet and exact: solid silhouettes, one accent colour, hairline arrows and smooth, eased motion.",
   kinds: ["animation", "poster"],
+  photo,                           // how an uploaded photo is converted into this style (./photo.js)
 
   defaults: {
     fps: 24, motion: "smooth", tween: 10, arrowGrow: 8,

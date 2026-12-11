@@ -3,7 +3,8 @@
 // doc = {
 //   name, kind: "animation" | "poster", format: "4:5",
 //   settings: { fps, ...template settings },
-//   objects: [ { id, type: "shape" | "text" | "arrow", name, ... } ],   // array order = stacking order
+//   objects: [ { id, type: "shape" | "text" | "arrow" | "photo", name, ... } ],   // array order = stacking order
+//   photos:  { [photoId]: dataURL },   // pictures used by "photo" objects (see photo.js)
 //   steps:   [ { hold: frames, states: { [objectId]: { x, y, r, s, v, on, x2?, y2? } } } ]
 // }
 // A step is a pose: where every object sits, whether it shows, which look (v) it uses.
@@ -39,6 +40,7 @@ export function normalize(input, T) {
   if (!FORMATS[doc.format]) doc.format = "4:5";
   doc.settings = { ...T.defaults, ...(doc.settings || {}) };
   doc.objects ||= [];
+  doc.photos ||= {};
   if (!doc.steps || !doc.steps.length) doc.steps = [{ hold: 6, states: {} }];
   const ph = pageHeight(doc.format);
   for (const o of doc.objects) o.id ||= uid();
